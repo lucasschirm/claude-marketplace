@@ -64,15 +64,33 @@ which routing you actually used.
 
 ### 1. Scope the feature
 
-Establish what the feature covers: the tasks in it, the repo, the base branch, and any PRs
-already open against it. Break it into tasks each touching a tight, ideally disjoint set of
-files. Record the breakdown — it is the spine of your final report.
+Establish what the feature covers: the repo, the base branch, and any PRs already open
+against it.
+
+**If the feature has an epic made by the `epic-planner` skill** (an `[EPIC]` issue with
+work-package sub-issues), the plan already exists — read it, do not redo it. The packages
+are your tasks; the epic gives their order, what may run in parallel, the contracts between
+them, and the `feature/*` branch that is the PR base. Take the epic's strategy as given.
+
+**If there is no epic and the feature is more than a few tasks**, load the `epic-planner`
+skill and plan it first, rather than improvising a split here. Only for a small feature may
+you break it into tasks yourself, each touching a tight, ideally disjoint set of files.
+
+Record the breakdown — it is the spine of your final report.
 
 ### 2. Dispatch the coding tasks
 
 Each coding dispatch owns the full arc of its task: **evaluate it, plan it, execute it, and
-document every change.** Write the prompt so all four are explicit deliverables, and
-include:
+document every change.** Write the prompt so all four are explicit deliverables.
+
+**For an epic package**, the package issue is the brief: dispatch it by issue number, with its
+context brief and its `## Rules` block passed through unchanged. Those rules already set the
+ownership boundary (**Owns**), the branch and PR base (the epic's feature branch, not the
+default branch), `Closes #<issue>`, tests and docs in the same PR, and the `## Handoff`
+section. Do not restate or override them. Add only the honesty clause below. Dispatch
+packages in the epic's order, and in parallel only where the epic says they may run.
+
+**For a task you defined yourself**, include:
 
 - **Scope and ownership boundary** — the exact paths it owns and the paths it must not
   touch. Where parallel sessions exist, name the files another session owns.
@@ -85,6 +103,11 @@ include:
   branch, and **never merge it.**
 
 Run tasks in parallel only on disjoint paths or under isolation.
+
+**A package that cannot be built as written** — a wrong contract, a file another package owns,
+a package too big for one session — is a plan problem, not a coding problem. Stop that
+package and hand it back to `epic-planner` to re-plan the affected packages. Never let a
+session change a contract inside its PR.
 
 ### 3. Watch every PR
 
@@ -122,8 +145,9 @@ The review covers four things, all four required:
    avoidable allocations or queries, dead paths.
 3. **Test coverage** — are the new paths, error paths, and boundaries actually tested, and
    does the suite gate them.
-4. **Missing detail from the original task** — hand the reviewer the original task spec and
-   ask explicitly what the diff does not deliver.
+4. **Missing detail from the original task** — hand the reviewer the original task spec (for
+   a package, its issue: requirements covered, **Owns**, contracts, test cases) and ask
+   explicitly what the diff does not deliver.
 
 Ask for findings ranked by severity, each with file, line, and a concrete failure scenario.
 Then triage: blocking findings go back to the authoring session as fixes; delayable
@@ -206,7 +230,8 @@ A PR is ready to merge when **you have personally confirmed**, not been told:
 - No unresolved review threads remain.
 - The branch is mergeable against its base (`mergeStateStatus` is not `DIRTY`/`BEHIND`; if
   it is behind or conflicted, that is step 6).
-- The PR description documents the change and links the task it came from.
+- The PR description documents the change and links the task it came from (for a package:
+  `Closes #<issue>` and a `## Handoff` section).
 - The `Ready to merge` label is applied.
 
 Then **stop.** Report the PR as ready and hand the merge decision to the human. If asked to
