@@ -4,6 +4,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 
+const PI_NO_MODELS_WARNING = "No models available";
+
 // Covers stale-context safety: when pi invalidates the extension context (a session
 // replacement whose teardown skipped session_shutdown), the observer's background work
 // must (a) never write to the console (TUI safety), (b) never produce unhandled
@@ -104,7 +106,14 @@ exit 0
 	const consoleErrors: unknown[][] = [];
 	const rejections: unknown[] = [];
 	const originalConsoleError = console.error;
-	console.error = (...args: unknown[]) => consoleErrors.push(args);
+	// Pi itself warns on stderr when the machine has no model credentials (CI); that is
+	// the host's startup notice, not the extension, so it is not counted.
+	console.error = (...args: unknown[]) => {
+		if (args.map(String).join(" ").includes(PI_NO_MODELS_WARNING)) {
+			return;
+		}
+		consoleErrors.push(args);
+	};
 	const onUnhandledRejection = (reason: unknown) => rejections.push(reason);
 	process.on("unhandledRejection", onUnhandledRejection);
 
@@ -159,7 +168,10 @@ exit 0
 			// The teardown either clears the map (shared global) or releases it (deleted
 			// global so the next session's factory re-run re-registers): both are "no live state".
 			assert(observed() === undefined || observed()?.size === 0, "S1: self-teardown must clear or release the observed map");
-			assert(consoleErrors.length === 0, `S1: console.error must stay silent, got ${consoleErrors.length} call(s)`);
+			assert(
+				consoleErrors.length === 0,
+				`S1: console.error must stay silent, got ${consoleErrors.length} call(s): ${consoleErrors.map((a) => a.map(String).join(" ")).join(" | ")}`,
+			);
 			assert(rejections.length === 0, `S1: no unhandled rejections, got ${JSON.stringify(rejections)}`);
 			const s1Entries = readLogEntries();
 			assert(
@@ -187,7 +199,10 @@ exit 0
 				),
 				"S2: a clean session_shutdown replacement must not trigger the stale teardown",
 			);
-			assert(consoleErrors.length === 0, `S2: console.error must stay silent, got ${consoleErrors.length} call(s)`);
+			assert(
+				consoleErrors.length === 0,
+				`S2: console.error must stay silent, got ${consoleErrors.length} call(s): ${consoleErrors.map((a) => a.map(String).join(" ")).join(" | ")}`,
+			);
 			assert(rejections.length === 0, `S2: no unhandled rejections, got ${JSON.stringify(rejections)}`);
 			console.log("✓ S2 Passed: clean session_shutdown replacement is silent with no false stale teardown.");
 
@@ -205,7 +220,10 @@ exit 0
 			const s3Entries = readLogEntries();
 			const persistFailures = s3Entries.filter((e) => e.what === "Failed to persist observer state (further failures suppressed)");
 			assert(persistFailures.length === 1, `S3: the persist failure must be file-logged exactly once, got ${persistFailures.length}`);
-			assert(consoleErrors.length === 0, `S3: console.error must stay silent, got ${consoleErrors.length} call(s)`);
+			assert(
+				consoleErrors.length === 0,
+				`S3: console.error must stay silent, got ${consoleErrors.length} call(s): ${consoleErrors.map((a) => a.map(String).join(" ")).join(" | ")}`,
+			);
 			assert(rejections.length === 0, `S3: no unhandled rejections, got ${JSON.stringify(rejections)}`);
 			console.log("✓ S3 Passed: non-stale persist failures are file-logged once and stay silent.");
 

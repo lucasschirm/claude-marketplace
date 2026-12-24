@@ -4,6 +4,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 
+const PI_NO_MODELS_WARNING = "No models available";
+
 // Covers pr-tasks' stale-context safety (the failure class observe-pr had): when pi
 // invalidates the extension context (a session replacement whose teardown skipped
 // session_shutdown), the extension's in-flight sync continuations and settle-loop
@@ -133,7 +135,14 @@ process.exit(0);
 	const consoleErrors: unknown[][] = [];
 	const rejections: unknown[] = [];
 	const originalConsoleError = console.error;
-	console.error = (...args: unknown[]) => consoleErrors.push(args);
+	// Pi itself warns on stderr when the machine has no model credentials (CI); that is
+	// the host's startup notice, not the extension, so it is not counted.
+	console.error = (...args: unknown[]) => {
+		if (args.map(String).join(" ").includes(PI_NO_MODELS_WARNING)) {
+			return;
+		}
+		consoleErrors.push(args);
+	};
 	const onUnhandledRejection = (reason: unknown) => rejections.push(reason);
 	process.on("unhandledRejection", onUnhandledRejection);
 
@@ -190,7 +199,10 @@ process.exit(0);
 			assert(!sent.some((m: string) => m.includes("1001")), "S1: no agent message may be delivered through a dead context");
 			assert(sentAttempts.count === 0, `S1: no agent-message attempts after the stale flip, got ${sentAttempts.count}`);
 			assert(notifications.length === 0, `S1: no TUI notifications, got ${JSON.stringify(notifications)}`);
-			assert(consoleErrors.length === 0, `S1: console.error must stay silent, got ${consoleErrors.length} call(s)`);
+			assert(
+				consoleErrors.length === 0,
+				`S1: console.error must stay silent, got ${consoleErrors.length} call(s): ${consoleErrors.map((a) => a.map(String).join(" ")).join(" | ")}`,
+			);
 			assert(rejections.length === 0, `S1: no unhandled rejections, got ${JSON.stringify(rejections)}`);
 			const s1Entries = readLogEntries();
 			assert(
@@ -223,7 +235,10 @@ process.exit(0);
 				`S2: the settle handler must still block while tasks are open, got ${JSON.stringify(settleResult)}`,
 			);
 			assert(!sent.some((m: string) => m.includes("1001")), "S2: the nudge must not be delivered through a dead context");
-			assert(consoleErrors.length === 0, `S2: console.error must stay silent, got ${consoleErrors.length} call(s)`);
+			assert(
+				consoleErrors.length === 0,
+				`S2: console.error must stay silent, got ${consoleErrors.length} call(s): ${consoleErrors.map((a) => a.map(String).join(" ")).join(" | ")}`,
+			);
 			assert(rejections.length === 0, `S2: no unhandled rejections, got ${JSON.stringify(rejections)}`);
 			const s2Entries = readLogEntries();
 			assert(
@@ -254,7 +269,10 @@ process.exit(0);
 					.some((e) => e.what === "extension context invalidated; tearing down pr-tasks background work"),
 				"S3: a clean session_shutdown replacement must not trigger the stale teardown",
 			);
-			assert(consoleErrors.length === 0, `S3: console.error must stay silent, got ${consoleErrors.length} call(s)`);
+			assert(
+				consoleErrors.length === 0,
+				`S3: console.error must stay silent, got ${consoleErrors.length} call(s): ${consoleErrors.map((a) => a.map(String).join(" ")).join(" | ")}`,
+			);
 			assert(rejections.length === 0, `S3: no unhandled rejections, got ${JSON.stringify(rejections)}`);
 			console.log("✓ S3 Passed: clean session_shutdown replacement is silent with no false stale teardown.");
 
@@ -298,7 +316,10 @@ process.exit(0);
 				s4Entries.filter((e) => e.what?.includes("Failed to update status UI")).length >= 1,
 				"S4: the dead-UI failure must be file-logged",
 			);
-			assert(consoleErrors.length === 0, `S4: console.error must stay silent, got ${consoleErrors.length} call(s)`);
+			assert(
+				consoleErrors.length === 0,
+				`S4: console.error must stay silent, got ${consoleErrors.length} call(s): ${consoleErrors.map((a) => a.map(String).join(" ")).join(" | ")}`,
+			);
 			assert(rejections.length === 0, `S4: no unhandled rejections, got ${JSON.stringify(rejections)}`);
 			console.log("✓ S4 Passed: non-stale internal errors are file-logged and stay silent.");
 
